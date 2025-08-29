@@ -1,0 +1,44 @@
+{
+  "sales": {
+    "type": "array",
+    "description": "A collection of sales records.",
+    "items": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "The date of the sale in YYYY-MM-DD format."
+        },
+        "region": {
+          "type": "string",
+          "description": "The geographical region of the sale."
+        },
+        "product": {
+          "type": "string",
+          "description": "The name of the product sold."
+        },
+        "units_sold": {
+          "type": "integer",
+          "description": "The number of units sold."
+        },
+        "unit_price": {
+          "type": "number",
+          "description": "The price per unit."
+        },
+        "revenue": {
+          "type": "number",
+          "description": "The total revenue from the sale (units_sold * unit_price)."
+        }
+      },
+      "required": [
+        "date",
+        "region",
+        "product",
+        "units_sold",
+        "unit_price",
+        "revenue"
+      ]
+    }
+  }
+}

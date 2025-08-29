@@ -1,0 +1,18 @@
+server:
+  name: "DemoServer"
+  host: "0.0.0.0"
+  port: 8050
+
+paths:
+  sales_prompts_path: "prompts/sales_analyst.md"
+  python_prompts_path: "prompts/python_code_generator.md"
+  sales_data: "data/sales.json"
+  db_schema: "data/db_schema.json"
+  output_dir: "output"
+  query_result: "output/query_result.json"
+  plot_dir: "output/plots"
+  plot_file: "output/plots/sales.png"
+
+finance_api:
+  url: "https://financialmodelingprep.com/api/v3/income-statement"
+  period: "annual"

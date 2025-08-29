@@ -1,0 +1,117 @@
+name: Vocareum Assignment Setup
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+env:  
+  VOCAREUM_API: "https://api.vocareum.com/api/v2"
+  MAX_ATTEMPTS: 10
+  RETRY_INTERVAL: 10
+  PART_NAME: "part_lab"
+  LAB_TYPE: "Visual Studio Code"
+  PANELS: '["Source", "Console", "File Browser", "Nav Bar", "Html"]'
+  CONTROLS: '["Reset", "Start Button", "Stop Button"]'
+  INFORMATION: '["Details Button", "Timer", "Assignments"]'
+
+jobs:
+  setup_vocareum:
+    runs-on: ubuntu-latest
+    outputs:
+      assignment_id: ${{ steps.setup.outputs.assignment_id }}
+      part_id: ${{ steps.setup.outputs.part_id }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Vocareum assignment and part
+        id: setup
+        env:
+          VOCAREUM_TOKEN: ${{ secrets.VOCAREUM_API_TOKEN }}
+          COURSE_ID: ${{ secrets.VOCAREUM_ML_COURSE_ID }}
+          FULL_REPO_NAME: ${{ github.repository }}
+          
+        run: |
+          chmod +x ./.vocareum/.workflow_scripts/vocareum_setup.sh
+          ./.vocareum/.workflow_scripts/vocareum_setup.sh          
+  
+  build_learner:
+    needs: setup_vocareum
+    runs-on: ubuntu-latest
+    outputs:
+      folder-name: ${{ steps.artifact-upload-step.outputs.artifact-id }}      
+    steps:            
+      - name: Checkout repository
+        uses: actions/checkout@v4
+    
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.6.13"
+
+      - name: Build learner version
+        id: build-learner-folder
+        run: |
+          uv run build.py
+          echo "folder-name=dist" >> $GITHUB_OUTPUT  
+      
+      - name: Display structure of downloaded files
+        run: ls -aR
+      
+      - name: Upload folder artifact
+        uses: actions/upload-artifact@v4
+        id: artifact-upload-step
+        with:
+          name: folder-name
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+      
+  upload-to-vocareum:    
+    needs: [setup_vocareum, build_learner]
+    runs-on: ubuntu-latest
+    env:    
+      VOCAREUM_TOKEN: ${{ secrets.VOCAREUM_API_TOKEN }}
+      COURSE_ID: ${{ secrets.VOCAREUM_ML_COURSE_ID }}
+      ASSIGNMENT_ID: ${{ needs.setup_vocareum.outputs.assignment_id }}
+      PART_ID: ${{ needs.setup_vocareum.outputs.part_id }}
+    steps:      
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Save current directory
+        id: save_dir
+        run: echo "cwd=$(pwd)" >> "$GITHUB_OUTPUT"
+
+      - name: Download folder artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: folder-name 
+          path: dist/      
+
+      - name: Display structure of downloaded files
+        run: ls -R
+
+      - name: Copy Docs to Vocareum folder
+        run: | 
+          cp -r README.md .images ./.vocareum/.docs/ 
+          echo "Checking content of ./.vocareum/.docs/"
+          ls -alh ./.vocareum/.docs/
+          
+      - name: Upload content to Vocareum
+        id: upload        
+        run: |
+          chmod +x ./.vocareum/.workflow_scripts/vocareum_upload.sh
+          ./.vocareum/.workflow_scripts/vocareum_upload.sh "${{ steps.save_dir.outputs.cwd }}"
+
+      
+      - name: Check upload results
+        if: always()
+        run: |
+          if [[ "${{ steps.upload.outcome }}" != 'success' ]]; then
+            echo "::warning::Some upload steps failed"
+            
+          else
+            echo "All uploads completed successfully"
+          fi

@@ -1,0 +1,26 @@
+version: '3.8'
+
+services:
+  server:
+    build:
+      context: servers
+      dockerfile: Dockerfile
+    container_name: mcp-server
+    volumes:
+      - ./servers/data:/app/data
+    ports:
+      - "8050:8050"
+    
+  client:
+    build:
+      context: clients
+      dockerfile: Dockerfile
+    container_name: mcp-client
+    depends_on:
+      - server
+    volumes:
+      - ./clients/config/mcp.json:/app/clients/config/mcp.json
+    environment:
+      - MCP_SERVER_URL=http://server:8050/mcp
+    stdin_open: true 
+    tty: true

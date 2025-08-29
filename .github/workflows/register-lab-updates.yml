@@ -1,0 +1,54 @@
+name: Register lab
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+        - "README.md"
+
+jobs:
+  create-issue:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone lab registry repo
+        uses: actions/checkout@v4
+        with:
+          repository: factoredai/lab-registry
+          ref: main
+          path: lab-registry
+          ssh-key: ${{ secrets.LAB_CREATION_PIPELINE_SSH_KEY}}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.7.3"
+
+      - name: Build parser
+        run: uv build lab-registry/parser
+
+      - name: Setup python environment
+        run: |
+          uv venv --python=3.13
+          source .venv/bin/activate
+
+      - run: uv pip install lab-registry/parser/dist/parser-0.1.0-py3-none-any.whl
+
+      - name: Execute parser and save into a file
+        run: uv run lab-parser README.md >> result.json
+
+      - name: Prepare payload
+        run: |
+          jq -Rs '{title: "Automated Issue from ${{ github.repository }}", body: .}' result.json > issue_payload.json
+
+      - name: Create issue via GitHub API
+        run: |
+          curl -X POST \
+            -H "Authorization: Bearer ${{ secrets.LAB_CREATION_PIPELINE }}" \
+            -H "Accept: application/vnd.github+json" \
+            -d @issue_payload.json \
+            https://api.github.com/repos/factoredai/lab-registry/issues

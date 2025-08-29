@@ -1,0 +1,10 @@
+{
+    "llm_provider": "google-genai",
+    "llm_model": "gemini-2.0-flash-001",
+    "mcpServers": {
+        "dockerized_server": {
+            "type": "http",
+            "url": "http://server:8050/mcp"
+        }
+    }
+}
